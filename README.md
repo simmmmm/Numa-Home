@@ -13,6 +13,96 @@ One container. No database server, no separate machine-learning container.
 More on [numa.photo/numa-home](https://numa.photo/numa-home), and every page
 explained in [the guide](https://guide.numa.photo/numa-home).
 
+## Install
+
+Numa Home is one Docker image for x86-64 and arm64,
+`ghcr.io/simmmmm/numa-home`. Docker picks the right one by itself.
+
+Save this as `compose.yaml` (the same file is [in this repository](compose.yaml)):
+
+```yaml
+services:
+  numa-home:
+    image: ghcr.io/simmmmm/numa-home:latest
+    restart: unless-stopped
+    environment:
+      - TZ=UTC
+      - NUMA_HOME_PROXY=
+    ports:
+      - "8283:8283"
+    volumes:
+      - ./photos:/photos
+      - ./sent:/sent
+      - ./data:/data
+```
+
+Change the left side of each volume to a folder on your machine, then:
+
+```sh
+docker compose up -d
+```
+
+Open `http://<host>:8283` and make the first account. It can make one for
+everyone else. On a NAS with a Docker app (UGREEN, Synology, QNAP, Unraid,
+Portainer), make a project or stack and paste the same file.
+
+On the first start the face and search models are downloaded (about
+520 MB) into `/data`. The photographs are then read in the background, on
+at most half the processor. The Activity page shows how far it has got and
+can pause it.
+
+**Updating:** `docker compose pull && docker compose up -d`. Accounts, names
+and everything already read stay in `/data`.
+
+### Folders
+
+| In the container | What goes there |
+|---|---|
+| `/photos` | Your photographs. Writable: each library gets a `.numa` folder with its catalog. The photographs themselves are never moved or changed. |
+| `/sent` | What each person sends home from the Numa apps. |
+| `/data` | Accounts, thumbnails and the models. On an SSD if the photographs are on hard disks. |
+| `/cards` | Optional. Where the host mounts SD cards and USB drives, read only. See below. |
+| `/copy` | Optional. A second disk: every night `/photos` and `/sent` are mirrored to it, nothing ever deleted there. |
+
+### Settings
+
+| Variable | Default | What it does |
+|---|---|---|
+| `TZ` | `UTC` | Your time zone, for example `Europe/Berlin`. The night shift runs in it. |
+| `NUMA_HOME_PROXY` | empty | The address or network of your reverse proxy as Numa Home sees it, comma separated (`172.18.0.1` or `172.18.0.0/16`). Gives the session cookie `Secure`, HSTS, and a sign-in limit per visitor. Leave it empty without a proxy. |
+| `NUMA_HOME_NIGHT` | `1-6` | The night shift's hours: retries, checking every file, the trash, Tidy Up, the second copy. |
+| `NUMA_HOME_CACHE_GB` | `8` | The size the thumbnail cache is kept within. |
+| `NUMA_HOME_PORT` | `8283` | The port inside the container. |
+
+### SD cards and USB drives
+
+To import cards from the browser, add the folder where the host mounts
+removable drives as `/cards`, read only, with `rslave` propagation so a
+card put in later shows up:
+
+```yaml
+      - type: bind
+        source: /media
+        target: /cards
+        read_only: true
+        bind:
+          propagation: rslave
+```
+
+### The GPU
+
+Optional, for faster decoding on an Intel or AMD GPU: add
+`devices: ["/dev/dri:/dev/dri"]` under `numa-home`.
+
+### arm64
+
+> **arm64 is untested.** It is built for ARM NAS models, Apple-silicon Macs
+> and 64-bit Raspberry Pi boards, but nobody here has ARM hardware to try it
+> on. If it does not start, or something is slow or wrong, please
+> [open an issue](https://github.com/simmmmm/numa-home/issues) with your
+> device and `docker logs numa-home`. If it works, an issue saying so helps
+> too.
+
 ## What it does
 
 - **A timeline of everything.** Every month in one scroll, with a scrubber
@@ -48,63 +138,6 @@ explained in [the guide](https://guide.numa.photo/numa-home).
 </tr>
 </table>
 
-## Install
-
-Numa Home is a Docker image for x86-64 and arm64: `ghcr.io/simmmmm/numa-home`.
-Docker picks the right one by itself.
-
-> **arm64 is untested.** It is built for ARM NAS models, Apple-silicon Macs
-> and 64-bit Raspberry Pi boards, but nobody here has ARM hardware to try it
-> on. If it does not start, or something is slow or wrong, please
-> [open an issue](https://github.com/simmmmm/numa-home/issues) with your
-> device and `docker logs numa-home`. If it works, an issue saying so helps
-> too.
-
-1. Put [`compose.yaml`](compose.yaml) in a folder and change the left side
-   of each volume to where things live on your machine: `/photos` is the
-   folder that holds your photographs, `/sent` and `/data` are folders of
-   its own.
-2. Start it:
-
-   ```sh
-   docker compose up -d
-   ```
-
-   On a NAS with a Docker app (UGREEN, Synology, QNAP, Unraid, Portainer),
-   create a project or stack and paste the same file.
-3. Set `TZ` to your time zone (for example `Europe/Berlin`): the night
-   shift, when Numa Home catches up and checks everything, runs from 01:00
-   to 06:00 in it.
-4. Open `http://<host>:8283` and make the first account. It can make one
-   for everyone else.
-
-On the first start the face and search models are downloaded (about
-520 MB) into `/data`. The photographs are then read in the background, on
-at most half the processor. The Activity page shows how far it has got and
-can pause it.
-
-**Updating:** pull the image again and restart. Accounts, names and
-everything already read stay in `/data`.
-
-### SD cards and USB drives
-
-To import cards from the browser, add the folder where the host mounts
-removable drives as `/cards`, read only, with `rslave` propagation so a
-card put in later shows up:
-
-```yaml
-      - type: bind
-        source: /media
-        target: /cards
-        read_only: true
-        bind:
-          propagation: rslave
-```
-
-### The Intel iGPU
-
-Optional, for faster decoding: `devices: ["/dev/dri:/dev/dri"]`.
-
 ## Good to know
 
 - **Port 8283** on your own network. To reach it from outside, use a
@@ -122,4 +155,5 @@ Numa Home is part of [Numa](https://github.com/simmmmm/Numa), a raw
 developer for Linux, the iPhone, the iPad and the Mac. Its source is there,
 under the GPL 3.0 or later. Each image is built from that repository's
 release tag of the same version. The models keep their own licences, listed
-in Numa's `THIRD_PARTY_LICENSES.txt`.
+in Numa's `THIRD_PARTY_LICENSES.txt`. Each version is listed under
+[Releases](https://github.com/simmmmm/numa-home/releases) with its image tag.
