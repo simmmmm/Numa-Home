@@ -25,6 +25,8 @@ services:
   numa-home:
     image: ghcr.io/simmmmm/numa-home:latest
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       - TZ=UTC
       - NUMA_HOME_PROXY=
@@ -147,7 +149,9 @@ Optional, for faster decoding on an Intel or AMD GPU: add
   `.numa` folder. Don't open those same folders over the network in the Numa
   app at the same time; use Send Home and Numa Home libraries instead. Two
   programs writing one database over SMB can damage it.
-- **No video yet.** Photographs only, for now.
+- **Video is played, not edited.** A video stands among the photographs
+  and plays as the camera wrote it. A format your browser cannot play is
+  still there to download.
 
 ## Source and licence
 
